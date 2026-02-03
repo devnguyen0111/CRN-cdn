@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Management</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: #f5f5f5;
+    }
+    .header {
+      background: white;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .btn {
+      padding: 10px 20px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .btn:hover { background: #5568d3; }
+    .btn-success { background: #28a745; }
+    .btn-success:hover { background: #218838; }
+    .btn-danger { background: #dc3545; }
+    .btn-danger:hover { background: #c82333; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .action-bar {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .users-table {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 15px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f9fa; font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-admin { background: #dc3545; color: white; }
+    .badge-user { background: #667eea; color: white; }
+    .badge-viewer { background: #6c757d; color: white; }
+    .badge-active { background: #28a745; color: white; }
+    .badge-inactive { background: #dc3545; color: white; }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal.show { display: flex; }
+    .modal-content {
+      background: white;
+      padding: 30px;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 500px;
+    }
+    .form-group { margin-bottom: 15px; }
+    .form-group label { display: block; margin-bottom: 5px; font-weight: 500; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+    }
+    .btn-group { display: flex; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>👥 User Management</h1>
+    <div style="display: flex; gap: 10px;">
+      <a href="/admin/dashboard" class="btn">Dashboard</a>
+      <a href="/admin/logout" class="btn btn-danger">Logout</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="action-bar">
+      <button class="btn btn-success" onclick="showCreateModal()">+ Create New User</button>
+    </div>
+
+    <div class="users-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Last Login</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% users.forEach(user => { %>
+            <tr>
+              <td><%= user.username %></td>
+              <td><%= user.email %></td>
+              <td>
+                <span class="badge badge-<%= user.role %>"><%= user.role %></span>
+              </td>
+              <td>
+                <span class="badge badge-<%= user.is_active ? 'active' : 'inactive' %>">
+                  <%= user.is_active ? 'Active' : 'Inactive' %>
+                </span>
+              </td>
+              <td><%= user.last_login ? new Date(user.last_login).toLocaleString('vi-VN') : 'Never' %></td>
+              <td><%= new Date(user.created_at).toLocaleDateString('vi-VN') %></td>
+              <td>
+                <div class="btn-group">
+                  <button class="btn" style="padding: 5px 10px; font-size: 12px;" onclick="editUser('<%= user._id %>', '<%= user.role %>', <%= user.is_active %>)">Edit</button>
+                  <button class="btn btn-danger" style="padding: 5px 10px; font-size: 12px;" onclick="deleteUser('<%= user._id %>', '<%= user.username %>')">Delete</button>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Create User Modal -->
+  <div id="createModal" class="modal">
+    <div class="modal-content">
+      <h2 style="margin-bottom: 20px;">Create New User</h2>
+      <form id="createForm">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" name="username" required>
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" required>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" name="password" required minlength="6">
+        </div>
+        <div class="form-group">
+          <label>Role</label>
+          <select name="role">
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </div>
+        <div class="btn-group" style="margin-top: 20px;">
+          <button type="submit" class="btn btn-success">Create</button>
+          <button type="button" class="btn" onclick="hideModal('createModal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit User Modal -->
+  <div id="editModal" class="modal">
+    <div class="modal-content">
+      <h2 style="margin-bottom: 20px;">Edit User</h2>
+      <form id="editForm">
+        <input type="hidden" id="editUserId">
+        <div class="form-group">
+          <label>Role</label>
+          <select id="editRole" name="role">
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="editStatus" name="is_active">
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </div>
+        <div class="btn-group" style="margin-top: 20px;">
+          <button type="submit" class="btn btn-success">Update</button>
+          <button type="button" class="btn" onclick="hideModal('editModal')">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function showCreateModal() {
+      document.getElementById('createModal').classList.add('show');
+    }
+
+    function hideModal(modalId) {
+      document.getElementById(modalId).classList.remove('show');
+    }
+
+    function editUser(id, role, isActive) {
+      document.getElementById('editUserId').value = id;
+      document.getElementById('editRole').value = role;
+      document.getElementById('editStatus').value = isActive.toString();
+      document.getElementById('editModal').classList.add('show');
+    }
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(e.target);
+      const data = Object.fromEntries(formData);
+
+      try {
+        const response = await fetch('/users/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          alert('User created successfully!');
+          location.reload();
+        } else {
+          alert('Error: ' + result.error);
+        }
+      } catch (error) {
+        alert('Error creating user');
+      }
+    });
+
+    document.getElementById('editForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const userId = document.getElementById('editUserId').value;
+      const role = document.getElementById('editRole').value;
+      const isActive = document.getElementById('editStatus').value === 'true';
+
+      try {
+        const response = await fetch(`/users/${userId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role, is_active: isActive })
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          alert('User updated successfully!');
+          location.reload();
+        } else {
+          alert('Error: ' + result.error);
+        }
+      } catch (error) {
+        alert('Error updating user');
+      }
+    });
+
+    async function deleteUser(id, username) {
+      if (!confirm(`Are you sure you want to delete user "${username}"?`)) return;
+
+      try {
+        const response = await fetch(`/users/${id}`, { method: 'DELETE' });
+        const result = await response.json();
+        
+        if (result.success) {
+          alert('User deleted successfully!');
+          location.reload();
+        }
+      } catch (error) {
+        alert('Error deleting user');
+      }
+    }
+  </script>
+</body>
+</html>

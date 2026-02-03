@@ -1,0 +1,41 @@
+version: "3.8"
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: cdn-mongodb
+    restart: always
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: cdn
+    networks:
+      - cdn-network
+    ports:
+      - "27017:27017"
+
+  cdn-server:
+    build: .
+    container_name: cdn-server
+    restart: always
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./uploads:/app/uploads
+    environment:
+      - MONGODB_URI=mongodb://crncdn:devnguyen0111@192.168.10.58:27017/crncdn
+      - SESSION_SECRET=devnguyen0111crncdn
+      - ADMIN_USERNAME=admin
+      - ADMIN_PASSWORD=$2a$10$kvcr3hl2HgqpR3cU0VbNUeGtiMmiedJD7suKx.zhp0aJH9ZqdYG7O
+      - NODE_ENV=production
+    depends_on:
+      - mongodb
+    networks:
+      - cdn-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  cdn-network:
+    driver: bridge
